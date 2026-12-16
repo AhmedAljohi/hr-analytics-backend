@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("../../db/index.js", () => ({
+  db: {},
+}));
+
 import { createEmployeeService } from "./employee.service.js";
 
 const employee = {
