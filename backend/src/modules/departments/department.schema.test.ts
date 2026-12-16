@@ -1,23 +1,49 @@
-import { describe, it, expect } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { createDepartmentSchema } from "./department.schema";
+import {
+  createDepartmentSchema,
+  departmentParamsSchema,
+  updateDepartmentSchema,
+} from "./department.schema.js";
 
 describe("Department Schema", () => {
-  it("should accept valid department data", () => {
+  it("accepts valid department data", () => {
     const result = createDepartmentSchema.safeParse({
-      name: "Engineering",
+      name_ar: "الهندسة",
+      name_en: "Engineering",
       description: "Software Engineering Department",
     });
 
     expect(result.success).toBe(true);
   });
 
-  it("should reject an empty department name", () => {
+  it("rejects missing bilingual names", () => {
     const result = createDepartmentSchema.safeParse({
-      name: "",
-      description: "Software Engineering Department",
+      name_en: "Engineering",
     });
 
     expect(result.success).toBe(false);
+  });
+
+  it("rejects an empty department name", () => {
+    const result = createDepartmentSchema.safeParse({
+      name_ar: "",
+      name_en: "Engineering",
+    });
+
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects an empty update payload", () => {
+    const result = updateDepartmentSchema.safeParse({});
+
+    expect(result.success).toBe(false);
+  });
+
+  it("validates department id params", () => {
+    expect(departmentParamsSchema.safeParse({ id: "not-a-uuid" }).success).toBe(false);
+    expect(
+      departmentParamsSchema.safeParse({ id: "3fa85f64-5717-4562-b3fc-2c963f66afa6" }).success,
+    ).toBe(true);
   });
 });

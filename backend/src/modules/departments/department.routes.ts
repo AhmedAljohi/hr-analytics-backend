@@ -1,5 +1,6 @@
 
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply } from "fastify";
+import { ZodError } from "zod";
 
 import {
   createDepartment,
@@ -15,66 +16,118 @@ import {
   updateDepartmentSchema,
 } from "./department.schema.js";
 
+function sendError(
+  reply: FastifyReply,
+  statusCode: number,
+  code: string,
+  message: string,
+  details?: unknown,
+) {
+  return reply.code(statusCode).send({
+    error: { code, message, ...(details ? { details } : {}) },
+  });
+}
+
+function handleKnownError(reply: FastifyReply, error: unknown) {
+  if (error instanceof ZodError) {
+    return sendError(reply, 400, "VALIDATION_ERROR", "Invalid request data", error.flatten());
+  }
+
+  const databaseError = error as { code?: string; constraint?: string };
+  if (databaseError?.code === "23505") {
+    return sendError(
+      reply,
+      409,
+      "DEPARTMENT_ALREADY_EXISTS",
+      "A department with the same name already exists",
+      databaseError.constraint,
+    );
+  }
+
+  return null;
+}
+
 export async function departmentRoutes(app: FastifyInstance) {
-  // GET /departments
-  app.get("/departments", async (_request, reply) => {
-    const departments = await getDepartments();
-
-    return reply.send(departments);
-  });
-
-  // GET /departments/:id
-  app.get("/departments/:id", async (request, reply) => {
-    const { id } = departmentParamsSchema.parse(request.params);
-
-    const department = await getDepartmentById(id);
-
-    if (!department) {
-      return reply.code(404).send({
-        message: "Department not found",
-      });
+  app.get("/", async (_request, reply) => {
+    try {
+      const departments = await getDepartments();
+      return reply.send({ data: departments });
+    } catch (error) {
+      const handled = handleKnownError(reply, error);
+      if (handled) return handled;
+      app.log.error(error);
+      return sendError(reply, 500, "INTERNAL_SERVER_ERROR", "Unable to list departments");
     }
-
-    return reply.send(department);
   });
 
-  // POST /departments
-  app.post("/departments", async (request, reply) => {
-    const data = createDepartmentSchema.parse(request.body);
+  app.get("/:id", async (request, reply) => {
+    try {
+      const { id } = departmentParamsSchema.parse(request.params);
+      const department = await getDepartmentById(id);
 
-    const department = await createDepartment(data);
+      if (!department) {
+        return sendError(reply, 404, "DEPARTMENT_NOT_FOUND", "Department not found");
+      }
 
-    return reply.code(201).send(department);
-  });
-
-  // PATCH /departments/:id
-  app.patch("/departments/:id", async (request, reply) => {
-    const { id } = departmentParamsSchema.parse(request.params);
-    const data = updateDepartmentSchema.parse(request.body);
-
-    const department = await updateDepartment(id, data);
-
-    if (!department) {
-      return reply.code(404).send({
-        message: "Department not found",
-      });
+      return reply.send({ data: department });
+    } catch (error) {
+      const handled = handleKnownError(reply, error);
+      if (handled) return handled;
+      app.log.error(error);
+      return sendError(reply, 500, "INTERNAL_SERVER_ERROR", "Unable to get department");
     }
-
-    return reply.send(department);
   });
 
-  // DELETE /departments/:id
-  app.delete("/departments/:id", async (request, reply) => {
-    const { id } = departmentParamsSchema.parse(request.params);
-
-    const department = await deleteDepartment(id);
-
-    if (!department) {
-      return reply.code(404).send({
-        message: "Department not found",
-      });
+  app.post("/", async (request, reply) => {
+    try {
+      const data = createDepartmentSchema.parse(request.body);
+      const department = await createDepartment(data);
+      return reply.code(201).send({ data: department });
+    } catch (error) {
+      const handled = handleKnownError(reply, error);
+      if (handled) return handled;
+      app.log.error(error);
+      return sendError(reply, 500, "INTERNAL_SERVER_ERROR", "Unable to create department");
     }
+  });
 
-    return reply.code(204).send();
+  app.patch("/:id", async (request, reply) => {
+    try {
+      const { id } = departmentParamsSchema.parse(request.params);
+      const data = updateDepartmentSchema.parse(request.body);
+
+      const department = await updateDepartment(id, data);
+      if (!department) {
+        return sendError(reply, 404, "DEPARTMENT_NOT_FOUND", "Department not found");
+      }
+
+      return reply.send({ data: department });
+    } catch (error) {
+      const handled = handleKnownError(reply, error);
+      if (handled) return handled;
+      app.log.error(error);
+      return sendError(reply, 500, "INTERNAL_SERVER_ERROR", "Unable to update department");
+    }
+  });
+
+  app.delete("/:id", async (request, reply) => {
+    try {
+      const { id } = departmentParamsSchema.parse(request.params);
+      const department = await deleteDepartment(id);
+
+      if (!department) {
+        return sendError(reply, 404, "DEPARTMENT_NOT_FOUND", "Department not found");
+      }
+
+      return reply.send({
+        data: department,
+        message: "Department deleted successfully",
+      });
+    } catch (error) {
+      const handled = handleKnownError(reply, error);
+      if (handled) return handled;
+      app.log.error(error);
+      return sendError(reply, 500, "INTERNAL_SERVER_ERROR", "Unable to delete department");
+    }
   });
 }
