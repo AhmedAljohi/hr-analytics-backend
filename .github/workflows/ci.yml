@@ -28,7 +28,18 @@ jobs:
         run: npm ci
 
       - name: Run tests
-        run: npm test -- --run
+        run: npm test
 
       - name: Typecheck
-        run: npx tsc --noEmit
+        run: npm run typecheck
+
+      # Advisory during gradual adoption: legacy files may not yet conform.
+      # Promote to required once baseline is clean or checks are scoped to changed files.
+      - name: Lint (advisory)
+        run: npm run lint
+        continue-on-error: true
+
+      # Advisory during gradual adoption: do not reformat legacy source in this workstream.
+      - name: Format check (advisory)
+        run: npm run format:check
+        continue-on-error: true
