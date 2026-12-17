@@ -27,12 +27,36 @@ function sendError(
   });
 }
 
+type DatabaseError = { code?: string; constraint?: string };
+
+function getDatabaseError(error: unknown): DatabaseError | null {
+  let current: unknown = error;
+  const seen = new Set<unknown>();
+
+  while (typeof current === "object" && current !== null && !seen.has(current)) {
+    seen.add(current);
+
+    const candidate = current as DatabaseError & { cause?: unknown };
+    if (typeof candidate.code === "string") {
+      return {
+        code: candidate.code,
+        constraint:
+          typeof candidate.constraint === "string" ? candidate.constraint : undefined,
+      };
+    }
+
+    current = candidate.cause;
+  }
+
+  return null;
+}
+
 function handleKnownError(reply: FastifyReply, error: unknown) {
   if (error instanceof ZodError) {
     return sendError(reply, 400, "VALIDATION_ERROR", "Invalid request data", error.flatten());
   }
 
-  const databaseError = error as { code?: string; constraint?: string };
+  const databaseError = getDatabaseError(error);
   if (databaseError?.code === "23505") {
     return sendError(
       reply,
