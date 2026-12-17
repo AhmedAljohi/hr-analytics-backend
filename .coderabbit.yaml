@@ -1,0 +1,51 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: en-US
+tone_instructions: "Be concise, actionable, and focused on correctness, security, and maintainability."
+early_access: false
+reviews:
+  profile: chill
+  high_level_summary: true
+  review_status: true
+  commit_status: true
+  changed_files_summary: true
+  sequence_diagrams: false
+  estimate_code_review_effort: true
+  assess_linked_issues: false
+  related_issues: false
+  related_prs: true
+  suggested_labels: false
+  suggested_reviewers: false
+  poem: false
+  path_filters:
+    - "!**/package-lock.json"
+    - "!**/node_modules/**"
+    - "!**/dist/**"
+    - "!**/coverage/**"
+    - "!backend/database/migrations/meta/**"
+  path_instructions:
+    - path: "backend/src/**"
+      instructions: |
+        Review as a TypeScript + Fastify + Drizzle backend.
+        Check for: correct route registration, Zod validation, consistent { data } / { error: { code, message, details? } } responses,
+        proper HTTP status codes, auth/RBAC/security issues, SQL/Drizzle query correctness, and no secrets or unsafe logging.
+        Prefer small, explicit fixes aligned with existing module patterns.
+    - path: "backend/src/modules/**"
+      instructions: |
+        Ensure module follows existing pattern: <name>.routes.ts, <name>.service.ts, <name>.schema.ts (+ tests).
+        Flag missing route registration, missing validation, contract mismatches (especially name_ar/name_en), and missing tests for changed behavior.
+    - path: "backend/database/migrations/**"
+      instructions: |
+        Review SQL migrations carefully for data safety, backward compatibility, constraints/indexes, and destructive operations.
+        Flag manual data backfills or type changes that need rollout notes.
+    - path: "**/*.test.ts"
+      instructions: |
+        Check tests are deterministic, do not require real DATABASE_URL/DB unless explicitly integration tests, and cover success + failure paths.
+    - path: ".github/workflows/**"
+      instructions: |
+        Review CI for correctness, minimal permissions, caching safety, and that required checks match project scripts.
+  auto_review:
+    enabled: true
+    auto_incremental_review: true
+    drafts: false
+chat:
+  auto_reply: true
