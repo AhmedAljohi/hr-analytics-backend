@@ -10,7 +10,7 @@ import {
 export const departments = pgTable("departments", {
   id: uuid("id").defaultRandom().primaryKey(),
 
-  nameـar: varchar("name_ar", { length: 255 }).notNull().unique(),
+  name_ar: varchar("name_ar", { length: 255 }).notNull().unique(),
   name_en: varchar("name_en", { length: 255 }).notNull().unique(),
 
   description: text("description"),
