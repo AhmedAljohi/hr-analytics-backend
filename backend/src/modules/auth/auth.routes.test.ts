@@ -1,4 +1,5 @@
 import Fastify, { type FastifyInstance } from "fastify";
+import cookie from "@fastify/cookie";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -26,6 +27,7 @@ describe("Auth Routes", () => {
     vi.clearAllMocks();
     mocks.authUser = undefined;
     app = Fastify();
+    await app.register(cookie);
     await app.register(authRoutes, { prefix: "/auth" });
   });
 
@@ -71,12 +73,12 @@ describe("Auth Routes", () => {
     expect(response.json().error.code).toBe("ACCOUNT_INACTIVE");
   });
 
-  it("returns the token and user on a successful login", async () => {
-    const data = {
-      accessToken: "signed.jwt.token",
-      user: { id: "user-1", email: "admin@example.com", roles: ["ADMIN"], permissions: [] },
-    };
-    mocks.loginUser.mockResolvedValue({ status: "success", data });
+  it("sets an HttpOnly cookie and returns only the user on a successful login", async () => {
+    const user = { id: "user-1", email: "admin@example.com", roles: ["ADMIN"], permissions: [] };
+    mocks.loginUser.mockResolvedValue({
+      status: "success",
+      data: { accessToken: "signed.jwt.token", user },
+    });
 
     const response = await app.inject({
       method: "POST",
@@ -85,7 +87,23 @@ describe("Auth Routes", () => {
     });
 
     expect(response.statusCode).toBe(200);
-    expect(response.json()).toEqual({ data });
+    expect(response.json()).toEqual({ data: { user } });
+
+    const setCookie = response.headers["set-cookie"];
+    expect(setCookie).toBeDefined();
+    expect(setCookie).toContain("hr_access_token=signed.jwt.token");
+    expect(setCookie).toContain("HttpOnly");
+    expect(setCookie).toContain("SameSite=Lax");
+    expect(setCookie).toContain("Path=/");
+  });
+
+  it("clears the cookie on logout", async () => {
+    const response = await app.inject({ method: "POST", url: "/auth/logout" });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ data: { message: "Logged out" } });
+    expect(response.headers["set-cookie"]).toContain("hr_access_token=");
+    expect(response.headers["set-cookie"]).toContain("Max-Age=0");
   });
 
   it("returns the authenticated user from /me", async () => {

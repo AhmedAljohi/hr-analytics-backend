@@ -1,6 +1,6 @@
-
 import Fastify from "fastify";
 import cors from "@fastify/cors";
+import cookie from "@fastify/cookie";
 import { ZodError } from "zod";
 import { registerRoutes } from "./routes/index.js";
 
@@ -9,8 +9,12 @@ export function buildApp() {
     logger: true,
   });
 
+  app.register(cookie);
+
   app.register(cors, {
+    // `true` reflects the request origin, which is required when credentials are enabled.
     origin: true,
+    credentials: true,
   });
 
   app.setErrorHandler((error, _request, reply) => {

@@ -1,5 +1,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 
+import { ACCESS_TOKEN_COOKIE } from "../auth/auth.constants.js";
 import { verifyAccessToken } from "../auth/auth.service.js";
 import type { PermissionName } from "./rbac.constants.js";
 import { rbacService } from "./rbac.service.js";
@@ -25,11 +26,12 @@ function forbidden(reply: FastifyReply) {
 
 export async function authenticate(request: FastifyRequest, reply: FastifyReply) {
   const authorization = request.headers.authorization;
-  if (!authorization?.startsWith("Bearer ")) {
-    return unauthorized(reply);
-  }
+  const token =
+    request.cookies?.[ACCESS_TOKEN_COOKIE] ??
+    (typeof authorization === "string" && authorization.startsWith("Bearer ")
+      ? authorization.slice("Bearer ".length).trim()
+      : undefined);
 
-  const token = authorization.slice("Bearer ".length).trim();
   if (!token) {
     return unauthorized(reply);
   }
