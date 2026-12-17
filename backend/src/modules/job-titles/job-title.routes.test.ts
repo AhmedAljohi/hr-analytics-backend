@@ -12,6 +12,12 @@ const serviceMocks = vi.hoisted(() => ({
 
 vi.mock("./job-title.service.js", () => serviceMocks);
 
+// Route guards pull in the DB layer; isolate them so this test needs no DATABASE_URL.
+vi.mock("../rbac/rbac.guard.js", () => ({
+  authenticate: async () => {},
+  requirePermission: () => async () => {},
+}));
+
 import { jobTitleRoutes } from "./job-title.routes.js";
 
 const jobTitleId = "3fa85f64-5717-4562-b3fc-2c963f66afa6";
