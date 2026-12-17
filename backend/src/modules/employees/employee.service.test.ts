@@ -84,22 +84,42 @@ describe("Employee Service", () => {
     });
   });
 
+  describe("getByUserId", () => {
+    it("returns the employee linked to a user", async () => {
+      const limit = vi.fn().mockResolvedValue([employee]);
+      const where = vi.fn(() => ({ limit }));
+      mocks.from.mockReturnValue({ where });
+
+      await expect(service.getByUserId("user-1")).resolves.toEqual(employee);
+    });
+
+    it("returns null when the user has no employee record", async () => {
+      const limit = vi.fn().mockResolvedValue([]);
+      const where = vi.fn(() => ({ limit }));
+      mocks.from.mockReturnValue({ where });
+
+      await expect(service.getByUserId("missing-user")).resolves.toBeNull();
+    });
+  });
+
   describe("create", () => {
     it("creates and returns an employee", async () => {
       const returning = vi.fn().mockResolvedValue([employee]);
       const values = vi.fn(() => ({ returning }));
       mocks.database.insert.mockReturnValue({ values } as never);
 
-      await expect(service.create({
-        employeeNumber: "EMP-001",
-        firstName: "Sara",
-        lastName: "Ali",
-        email: "sara@example.com",
-        departmentId: "d0b1d0c0-0000-4000-8000-000000000001",
-        jobTitleId: "d0b1d0c0-0000-4000-8000-000000000002",
-        hireDate: "2026-01-15",
-        employmentStatus: "ACTIVE",
-      })).resolves.toEqual(employee);
+      await expect(
+        service.create({
+          employeeNumber: "EMP-001",
+          firstName: "Sara",
+          lastName: "Ali",
+          email: "sara@example.com",
+          departmentId: "d0b1d0c0-0000-4000-8000-000000000001",
+          jobTitleId: "d0b1d0c0-0000-4000-8000-000000000002",
+          hireDate: "2026-01-15",
+          employmentStatus: "ACTIVE",
+        }),
+      ).resolves.toEqual(employee);
     });
   });
 
@@ -111,7 +131,9 @@ describe("Employee Service", () => {
       mocks.database.update.mockReturnValue({ set } as never);
 
       await expect(service.update(employee.id, { firstName: "Sara" })).resolves.toEqual(employee);
-      expect(set).toHaveBeenCalledWith(expect.objectContaining({ firstName: "Sara", updatedAt: expect.any(Date) }));
+      expect(set).toHaveBeenCalledWith(
+        expect.objectContaining({ firstName: "Sara", updatedAt: expect.any(Date) }),
+      );
     });
   });
 
