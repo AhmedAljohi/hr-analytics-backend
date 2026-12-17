@@ -2,6 +2,7 @@ import Fastify from "fastify";
 import cors from "@fastify/cors";
 import cookie from "@fastify/cookie";
 import { ZodError } from "zod";
+import { localizeErrorPayload } from "./common/i18n.js";
 import { registerRoutes } from "./routes/index.js";
 
 export function buildApp() {
@@ -16,6 +17,8 @@ export function buildApp() {
     origin: true,
     credentials: true,
   });
+
+  app.addHook("onSend", async (request, _reply, payload) => localizeErrorPayload(request, payload));
 
   app.setErrorHandler((error, _request, reply) => {
     if (error instanceof ZodError) {
