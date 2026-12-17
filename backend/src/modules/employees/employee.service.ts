@@ -45,10 +45,7 @@ export function createEmployeeService(database: Database = db) {
       const where = buildFilters(query);
       const offset = (query.page - 1) * query.limit;
 
-      const [totalResult] = await database
-        .select({ total: count() })
-        .from(employees)
-        .where(where);
+      const [totalResult] = await database.select({ total: count() }).from(employees).where(where);
 
       const data = await database
         .select()
@@ -81,11 +78,18 @@ export function createEmployeeService(database: Database = db) {
       return employee ?? null;
     },
 
-    async create(input: CreateEmployeeInput) {
+    async getByUserId(userId: string) {
       const [employee] = await database
-        .insert(employees)
-        .values(input)
-        .returning();
+        .select()
+        .from(employees)
+        .where(eq(employees.userId, userId))
+        .limit(1);
+
+      return employee ?? null;
+    },
+
+    async create(input: CreateEmployeeInput) {
+      const [employee] = await database.insert(employees).values(input).returning();
 
       return employee;
     },
