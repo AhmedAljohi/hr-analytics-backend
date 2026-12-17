@@ -41,6 +41,10 @@ describe("Auth Service", () => {
     expect(await verifyPassword("wrong-password", hash)).toBe(false);
   });
 
+  it("rejects passwords that bcrypt would truncate", async () => {
+    await expect(hashPassword("A".repeat(73))).rejects.toThrow("at most 72 bytes");
+  });
+
   it("returns invalid for an unknown email", async () => {
     mocks.limit.mockResolvedValue([]);
 
@@ -87,6 +91,12 @@ describe("Auth Service", () => {
       expect(await verifyAccessToken(result.data.accessToken)).toBe("user-1");
     }
     expect(mocks.getUserAccess).toHaveBeenCalledWith("user-1");
+  });
+
+  it("surfaces missing JWT configuration as a server fault, not an invalid token", async () => {
+    delete process.env.JWT_SECRET;
+
+    await expect(verifyAccessToken("any-token")).rejects.toThrow("JWT_SECRET");
   });
 
   it("rejects tokens signed with a different secret", async () => {

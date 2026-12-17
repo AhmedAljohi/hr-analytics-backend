@@ -7,6 +7,7 @@ import { users } from "../../db/schema/users.js";
 import { rbacService } from "../rbac/rbac.service.js";
 import type { AuthenticatedUser } from "../rbac/rbac.types.js";
 import type { LoginInput } from "./auth.schema.js";
+import { isPasswordTooLong, PASSWORD_LENGTH_MESSAGE } from "./password.js";
 
 const SALT_ROUNDS = 10;
 
@@ -27,6 +28,9 @@ function getJwtSecret(): Uint8Array {
 }
 
 export async function hashPassword(password: string): Promise<string> {
+  if (isPasswordTooLong(password)) {
+    throw new Error(PASSWORD_LENGTH_MESSAGE);
+  }
   return bcrypt.hash(password, SALT_ROUNDS);
 }
 
@@ -44,8 +48,11 @@ export async function signAccessToken(userId: string): Promise<string> {
 }
 
 export async function verifyAccessToken(token: string): Promise<string | null> {
+  // Resolve configuration outside the catch: a missing/invalid secret is a server fault,
+  // not an invalid token.
+  const secret = getJwtSecret();
   try {
-    const { payload } = await jwtVerify(token, getJwtSecret());
+    const { payload } = await jwtVerify(token, secret);
     return typeof payload.sub === "string" ? payload.sub : null;
   } catch {
     return null;

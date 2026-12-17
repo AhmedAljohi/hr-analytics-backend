@@ -75,6 +75,38 @@ describe("Department Routes", () => {
     expect(response.json().error.code).toBe("DEPARTMENT_ALREADY_EXISTS");
   });
 
+  it("returns 201 with the created department on POST", async () => {
+    const department = {
+      id: departmentId,
+      name_ar: "الموارد البشرية",
+      name_en: "Human Resources",
+    };
+    serviceMocks.createDepartment.mockResolvedValue(department);
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/departments/",
+      payload: { name_ar: department.name_ar, name_en: department.name_en },
+    });
+
+    expect(response.statusCode).toBe(201);
+    expect(response.json()).toEqual({ data: department });
+  });
+
+  it("returns 200 with the updated department on PATCH", async () => {
+    const department = { id: departmentId, name_ar: "المالية", name_en: "Finance" };
+    serviceMocks.updateDepartment.mockResolvedValue(department);
+
+    const response = await app.inject({
+      method: "PATCH",
+      url: `/departments/${departmentId}`,
+      payload: { name_en: "Finance" },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ data: department });
+  });
+
   it("keeps the generic 500 response for unknown errors", async () => {
     serviceMocks.createDepartment.mockRejectedValue(new Error("boom"));
 
